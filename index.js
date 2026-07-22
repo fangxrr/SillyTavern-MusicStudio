@@ -479,7 +479,7 @@ function renderLibrary() {
 function createSong() {
     const s = getSettings();
     const song = {
-        id: uid(), title: '', artist: userName(), concept: '', lyrics: '',
+        id: uid(), title: '', artist: userName(), producer: '', concept: '', lyrics: '',
         cover: '', coverPrompt: '', status: 'draft', cocreations: [],
         createdAt: Date.now(), updatedAt: Date.now(),
     };
@@ -512,6 +512,8 @@ function renderSong() {
           <input class="ms-input" id="ms-f-title" value="${escapeAttr(song.title)}" placeholder="填入歌名"/>
           <label class="ms-lbl">歌手</label>
           <input class="ms-input" id="ms-f-artist" value="${escapeAttr(song.artist)}" placeholder="填入歌手名"/>
+          <label class="ms-lbl">制作</label>
+          <input class="ms-input" id="ms-f-producer" value="${escapeAttr(song.producer || '')}" placeholder="填入制作 / 制作人"/>
           <label class="ms-lbl">歌曲概念 <button class="ms-mini" id="ms-polish-concept">✨ AI 润色</button></label>
           <textarea class="ms-textarea" id="ms-f-concept" rows="4" placeholder="写下关键词或零散想法，点 AI 润色 帮你丰满成一段概念">${escapeHtml(song.concept)}</textarea>
           <label class="ms-lbl">歌词</label>
@@ -548,6 +550,7 @@ function renderSong() {
     });
     bindField('#ms-f-title', 'title');
     bindField('#ms-f-artist', 'artist');
+    bindField('#ms-f-producer', 'producer');
     bindField('#ms-f-concept', 'concept');
     bindField('#ms-f-lyrics', 'lyrics');
 
@@ -608,7 +611,7 @@ async function polishConcept() {
     try {
         const prompt = fillTemplate(getSettings().prompts.concept, {
             user: userName(), char: charName(), concept: val,
-            song_name: song.title, artist: song.artist, lyrics: song.lyrics,
+            song_name: song.title, artist: song.artist, producer: song.producer || '', lyrics: song.lyrics,
         });
         const out = (await callText([{ role: 'user', content: prompt }], { temperature: 0.9 }) || '').trim();
         if (out) { $('#ms-f-concept').val(out); song.concept = out; song.updatedAt = Date.now(); saveDebounced(); toastr.success('已润色，可继续编辑'); }
@@ -628,7 +631,7 @@ async function doCocreate() {
         const filled = fillTemplate(s.prompts.cocreation, {
             user: userName(), char: charName(),
             song_name: song.title || '（未命名）', artist: song.artist || '',
-            concept: song.concept || '', lyrics: song.lyrics || '',
+            producer: song.producer || '', concept: song.concept || '', lyrics: song.lyrics || '',
         });
         const mem = (s.cocreate && s.cocreate.memory) || 'follow';
         const raw = (mem === 'follow')
@@ -695,7 +698,7 @@ function injectSong() {
     const text = fillTemplate(tpl.template, {
         user: userName(), char: charName(),
         song_name: song.title || '（未命名）', artist: song.artist || '',
-        concept: song.concept || '', lyrics: song.lyrics || '',
+        producer: song.producer || '', concept: song.concept || '', lyrics: song.lyrics || '',
     });
     injectToUserInput(text, `已按「${tpl.name}」注入输入框，编辑后发送即可`);
 }
@@ -708,7 +711,7 @@ function releaseSong() {
     const text = fillTemplate(getSettings().prompts.releaseTemplate, {
         user: userName(), char: charName(),
         song_name: song.title || '未命名', artist: song.artist || '',
-        concept: song.concept || '', lyrics: song.lyrics || '',
+        producer: song.producer || '', concept: song.concept || '', lyrics: song.lyrics || '',
     });
     injectToUserInput(text, `《${song.title || '未命名'}》已标记上线，发送即可让 NPC / 大众反应`);
 }
@@ -866,7 +869,7 @@ function renderSettings() {
 
       <div class="ms-set-section">
         <h3>✍️ 提示词模板</h3>
-        <div class="ms-sub" style="margin:2px 0 12px">支持 {{user}} {{char}} {{song_name}} {{artist}} {{concept}} {{lyrics}}</div>
+        <div class="ms-sub" style="margin:2px 0 12px">支持 {{user}} {{char}} {{song_name}} {{artist}} {{producer}} {{concept}} {{lyrics}}</div>
         <label class="ms-lbl">概念润色</label>
         <textarea class="ms-textarea" id="ms-set-p-concept" rows="5"></textarea>
         <label class="ms-lbl">角色共创</label>
@@ -976,7 +979,7 @@ function renderInjectTemplatesEditor() {
               <input class="ms-input ms-inj-name" value="${escapeAttr(t.name)}" placeholder="模式名称（选择框里显示）"/>
               <button class="ms-btn ms-btn-danger ms-inj-del" title="删除此模板">🗑</button>
             </div>
-            <textarea class="ms-textarea ms-inj-tpl" rows="6" placeholder="模板内容，支持 {{user}} {{char}} {{song_name}} {{artist}} {{concept}} {{lyrics}}">${escapeHtml(t.template)}</textarea>
+            <textarea class="ms-textarea ms-inj-tpl" rows="6" placeholder="模板内容，支持 {{user}} {{char}} {{song_name}} {{artist}} {{producer}} {{concept}} {{lyrics}}">${escapeHtml(t.template)}</textarea>
           </div>`);
         item.find('.ms-inj-name').on('input', function () { t.name = $(this).val(); save(); });
         item.find('.ms-inj-tpl').on('input', function () { t.template = $(this).val(); save(); });
@@ -997,18 +1000,27 @@ function renderInjectTemplatesEditor() {
 /* ------------------------------------------------------------------ */
 function exportAll() {
     const s = getSettings();
-    const data = { app: 'music-studio', version: '1.2.1', exportedAt: new Date().toISOString(), songs: s.songs };
+    const data = {
+        app: 'music-studio', version: '1.2.2', exportedAt: new Date().toISOString(),
+        songs: s.songs,
+        prompts: s.prompts,
+        cocreate: s.cocreate,
+        config: {
+            textApi: { mode: s.textApi.mode, url: s.textApi.url, model: s.textApi.model, vision: s.textApi.vision },
+            imageApi: { url: s.imageApi.url, model: s.imageApi.model, size: s.imageApi.size },
+        },
+    };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url; a.download = `music-studio-${new Date().toISOString().slice(0, 10)}.json`;
     document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
-    toastr.success('已导出全部作品（含封面、概念、歌词、共创记录）');
+    toastr.success('已导出：作品 + 提示词 + 配置（不含 API Key）');
 }
 
 function normalizeSong(song) {
     return Object.assign({
-        id: uid(), title: '', artist: '', concept: '', lyrics: '',
+        id: uid(), title: '', artist: '', producer: '', concept: '', lyrics: '',
         cover: '', coverPrompt: '', status: 'draft', cocreations: [],
         createdAt: Date.now(), updatedAt: Date.now(),
     }, song);
@@ -1021,16 +1033,42 @@ function importFile(e) {
     reader.onload = () => {
         try {
             const data = JSON.parse(reader.result);
+            const s = getSettings();
             const songs = Array.isArray(data) ? data : (data.songs || []);
-            if (!Array.isArray(songs) || !songs.length) { toastr.error('文件里没有歌曲'); return; }
-            const s = getSettings(); let added = 0;
-            songs.forEach(song => {
+            const hasPrompts = data && data.prompts && typeof data.prompts === 'object';
+            const hasCocreate = data && data.cocreate && typeof data.cocreate === 'object';
+            const hasConfig = data && data.config && typeof data.config === 'object';
+            if ((!Array.isArray(songs) || !songs.length) && !hasPrompts && !hasCocreate && !hasConfig) {
+                toastr.error('文件里没有可导入的内容'); return;
+            }
+            // 作品（按 id 去重）
+            let added = 0;
+            (songs || []).forEach(song => {
                 if (!song) return;
-                if (song.id && s.songs.find(x => x.id === song.id)) return; // 去重
+                if (song.id && s.songs.find(x => x.id === song.id)) return;
                 s.songs.push(normalizeSong(song)); added++;
             });
+            // 提示词 / 共创设置 / 配置（覆盖式恢复；不含 Key，保留当前 Key）
+            const restored = [];
+            if (hasPrompts) {
+                s.prompts = Object.assign({}, defaultSettings.prompts, data.prompts);
+                if (!Array.isArray(s.prompts.injectTemplates)) {
+                    s.prompts.injectTemplates = defaultSettings.prompts.injectTemplates.map(t => Object.assign({}, t));
+                }
+                s.prompts.injectTemplates.forEach(t => { if (!t.id) t.id = tid(); });
+                restored.push('提示词');
+            }
+            if (hasCocreate) { s.cocreate = Object.assign({}, defaultSettings.cocreate, data.cocreate); restored.push('共创设置'); }
+            if (hasConfig) {
+                if (data.config.textApi) s.textApi = Object.assign({}, s.textApi, data.config.textApi);
+                if (data.config.imageApi) s.imageApi = Object.assign({}, s.imageApi, data.config.imageApi);
+                restored.push('API 配置');
+            }
             save(); renderLibrary();
-            toastr.success(`导入完成，新增 ${added} 首`);
+            const parts = [];
+            if (added) parts.push(`新增 ${added} 首`);
+            if (restored.length) parts.push(`已恢复：${restored.join('、')}`);
+            toastr.success(parts.join('；') || '导入完成');
         } catch (err) { console.error(err); toastr.error('导入失败：文件格式错误'); }
     };
     reader.readAsText(file);

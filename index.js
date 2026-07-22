@@ -453,26 +453,24 @@ function renderLibrary() {
         </div>`;
     }).join('');
 
-    const addCard = `<div class="ms-card ms-card-add" id="ms-add-song">
-        <div class="ms-cover ms-cover-add">➕</div>
-        <div class="ms-card-title">新建歌曲</div>
-        <div class="ms-card-artist">开始创作</div>
-    </div>`;
+    const addCard = '';
 
     el.html(`
       <div class="ms-toolbar">
         <div class="ms-toolbar-left"><h2>我的作品</h2><span class="ms-count">${s.songs.length} 首</span></div>
         <div class="ms-toolbar-right">
           <button class="ms-btn ms-btn-ghost" id="ms-import">导入</button>
-          <button class="ms-btn ms-btn-ghost" id="ms-export">导出全部</button>
+          <button class="ms-btn ms-btn-ghost" id="ms-export">导出</button>
+          <button class="ms-btn ms-btn-accent" id="ms-new-song">新建</button>
         </div>
       </div>
-      <div class="ms-grid">${addCard}${cards}</div>
+      ${s.songs.length ? `<div class="ms-grid">${cards}</div>`
+        : `<div class="ms-hint" style="margin-top:24px">还没有作品，点右上角「新建」开始创作。</div>`}
       <input type="file" id="ms-import-file" accept="application/json" hidden/>
     `);
 
     el.find('.ms-card[data-id]').on('click', function () { openSong($(this).data('id')); });
-    el.find('#ms-add-song').on('click', createSong);
+    el.find('#ms-new-song').on('click', createSong);
     el.find('#ms-export').on('click', exportAll);
     el.find('#ms-import').on('click', () => el.find('#ms-import-file').trigger('click'));
     el.find('#ms-import-file').on('change', importFile);
@@ -999,7 +997,7 @@ function renderInjectTemplatesEditor() {
 /* ------------------------------------------------------------------ */
 function exportAll() {
     const s = getSettings();
-    const data = { app: 'music-studio', version: '1.2.0', exportedAt: new Date().toISOString(), songs: s.songs };
+    const data = { app: 'music-studio', version: '1.2.1', exportedAt: new Date().toISOString(), songs: s.songs };
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

@@ -346,3 +346,25 @@ select.ms-input { appearance: none; cursor: pointer; }
 .ms-cover-layout{ flex-direction:column; align-items:center; gap:20px; }
 .ms-cover-preview{ flex:0 0 auto; }
 .ms-cover-controls{ width:100%; }
+
+/* ============================================================= */
+/* 强制表单控件边框/聚焦为玫瑰粉，压掉酒馆/系统的蓝色高亮          */
+/* ============================================================= */
+.ms-overlay { accent-color: #C1A0AC; }
+.ms-overlay .ms-input,
+.ms-overlay .ms-textarea,
+.ms-overlay select.ms-input {
+    border: 1px solid var(--ms-line) !important;
+    outline: none !important;
+    box-shadow: none !important;
+}
+.ms-overlay .ms-input:focus,
+.ms-overlay .ms-textarea:focus,
+.ms-overlay select.ms-input:focus,
+.ms-overlay .ms-input:focus-visible,
+.ms-overlay .ms-textarea:focus-visible,
+.ms-overlay select.ms-input:focus-visible {
+    border-color: #C1A0AC !important;
+    box-shadow: 0 0 0 3px rgba(193,160,172,.28) !important;
+    outline: none !important;
+}

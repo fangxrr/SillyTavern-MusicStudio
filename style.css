@@ -374,23 +374,19 @@ select.ms-input { appearance: none; cursor: pointer; }
 /* 兼容性保险：防止自定义主题 / 旧浏览器把弹窗布局搞坏            */
 /* ============================================================= */
 #ms-overlay {
-    position: fixed !important;
-    top: 0 !important; left: 0 !important; right: 0 !important; bottom: 0 !important;
-    width: 100% !important; height: 100% !important;
     align-items: center !important;
     justify-content: center !important;
-    z-index: 100000 !important;
     margin: 0 !important; padding: 0 !important;
     transform: none !important;
+    /* 具体的 position / 尺寸由 JS 按屏幕像素写成内联样式，避免百分比高度算不出来 */
 }
 #ms-modal {
     display: flex !important;
     flex-direction: column !important;
-    max-height: 100% !important;
-    min-height: 260px !important;
     overflow: hidden !important;
     margin: 0 !important;
     transform: none !important;
+    /* 宽高同样由 JS 用像素写死 */
 }
 #ms-overlay .ms-header { display: flex !important; flex: 0 0 auto !important; }
 #ms-overlay .ms-body { flex: 1 1 auto !important; overflow-y: auto !important; min-height: 0 !important; }

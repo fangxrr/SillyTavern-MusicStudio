@@ -442,20 +442,67 @@ function fixOverlayHost(overlay) {
     } catch (e) { console.warn('[music_studio] fixOverlayHost 失败', e); }
 }
 
-/* 强制关键布局，避免被自定义主题的 CSS 覆盖 */
+/* 强制关键布局：全部用像素写死，并自检定位是否生效，不行就自动降级 */
 function forceLayout() {
     const o = document.getElementById('ms-overlay');
     const m = document.getElementById('ms-modal');
     if (!o) return;
-    const vh = (window.innerHeight || document.documentElement.clientHeight || 800);
-    const vw = (window.innerWidth || document.documentElement.clientWidth || 400);
-    o.style.cssText += ';position:fixed;top:0;left:0;right:0;bottom:0;width:100%;height:'
-        + vh + 'px;display:flex;align-items:center;justify-content:center;z-index:100000;';
-    if (m) {
-        m.style.cssText += ';width:' + Math.min(980, Math.round(vw * 0.96)) + 'px;height:'
-            + Math.min(940, Math.round(vh * 0.88)) + 'px;max-height:' + vh + 'px;'
-            + 'display:flex;flex-direction:column;overflow:hidden;';
+
+    const vw = window.innerWidth || document.documentElement.clientWidth || 360;
+    const vh = window.innerHeight || document.documentElement.clientHeight || 640;
+
+    const applyFixed = () => {
+        o.style.position = 'fixed';
+        o.style.left = '0px'; o.style.top = '0px';
+        o.style.right = 'auto'; o.style.bottom = 'auto';
+        o.style.width = vw + 'px';
+        o.style.height = vh + 'px';
+        o.style.maxWidth = 'none'; o.style.maxHeight = 'none';
+        o.style.display = 'flex';
+        o.style.alignItems = 'center';
+        o.style.justifyContent = 'center';
+        o.style.zIndex = '2147483000';
+        o.style.margin = '0';
+    };
+    applyFixed();
+
+    // 自检：fixed 是否真的贴着视口？（主题给祖先加 transform/filter 会破坏它）
+    let r = o.getBoundingClientRect();
+    if (Math.abs(r.top) > 2 || Math.abs(r.left) > 2 || Math.abs(r.height - vh) > 6) {
+        // 第一招：挂到 <html> 下重试
+        try { document.documentElement.appendChild(o); } catch (e) { /* ignore */ }
+        applyFixed();
+        r = o.getBoundingClientRect();
     }
+    if (Math.abs(r.top) > 2 || Math.abs(r.left) > 2 || Math.abs(r.height - vh) > 6) {
+        // 第二招：改用 absolute，按当前滚动位置锚定到视口
+        const sx = window.pageXOffset || document.documentElement.scrollLeft || 0;
+        const sy = window.pageYOffset || document.documentElement.scrollTop || 0;
+        o.style.position = 'absolute';
+        o.style.left = sx + 'px';
+        o.style.top = sy + 'px';
+        o.style.width = vw + 'px';
+        o.style.height = vh + 'px';
+        console.warn('[music_studio] fixed 定位被主题破坏，已降级为 absolute');
+    }
+
+    if (m) {
+        const mw = Math.max(280, Math.min(980, vw - 16));
+        const mh = Math.max(320, Math.min(940, Math.round(vh * 0.9)));
+        m.style.width = mw + 'px';
+        m.style.height = mh + 'px';
+        m.style.maxWidth = 'none';
+        m.style.maxHeight = 'none';
+        m.style.minHeight = '0';
+        m.style.display = 'flex';
+        m.style.flexDirection = 'column';
+        m.style.overflow = 'hidden';
+        m.style.flex = '0 0 auto';
+    }
+    const body = document.getElementById('ms-body');
+    if (body) { body.style.flex = '1 1 auto'; body.style.minHeight = '0'; body.style.overflowY = 'auto'; }
+    const head = o.querySelector('.ms-header');
+    if (head) { head.style.flex = '0 0 auto'; head.style.display = 'flex'; }
 }
 
 function openStudio() {
@@ -463,6 +510,8 @@ function openStudio() {
     document.getElementById('ms-overlay').style.display = 'flex';
     forceLayout();
     showView('library');
+    forceLayout();
+    setTimeout(forceLayout, 60);   // 有些主题的样式是延迟生效的，再校正一次
 }
 function closeStudio() { save(); const o = document.getElementById('ms-overlay'); if (o) o.style.display = 'none'; }
 

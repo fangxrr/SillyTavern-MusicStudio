@@ -414,22 +414,73 @@ function ensureModal() {
         </div>
       </div>`;
     document.body.appendChild(overlay);
+    fixOverlayHost(overlay);
     overlay.addEventListener('click', e => { if (e.target === overlay) closeStudio(); });
     document.getElementById('ms-nav-home').addEventListener('click', () => showView('library'));
     document.getElementById('ms-nav-settings').addEventListener('click', () => showView('settings'));
     document.getElementById('ms-nav-close').addEventListener('click', closeStudio);
 }
 
-function openStudio() { ensureModal(); document.getElementById('ms-overlay').style.display = 'flex'; showView('library'); }
+/* 某些自定义主题会给 body/html 加 transform、filter、perspective 等，
+   这会让 position:fixed 相对该元素定位，导致弹窗跑位/被裁切。
+   检测到就把弹窗挂到 <html> 下，绕开这个坑。 */
+function fixOverlayHost(overlay) {
+    try {
+        const broken = el => {
+            if (!el) return false;
+            const cs = getComputedStyle(el);
+            return (cs.transform && cs.transform !== 'none')
+                || (cs.filter && cs.filter !== 'none')
+                || (cs.perspective && cs.perspective !== 'none')
+                || (cs.contain && /paint|layout|strict|content/.test(cs.contain))
+                || (cs.willChange && /transform|filter|perspective/.test(cs.willChange));
+        };
+        if (broken(document.body)) {
+            document.documentElement.appendChild(overlay);
+            console.warn('[music_studio] 检测到主题给 body 加了 transform/filter，已改挂到 <html>');
+        }
+    } catch (e) { console.warn('[music_studio] fixOverlayHost 失败', e); }
+}
+
+/* 强制关键布局，避免被自定义主题的 CSS 覆盖 */
+function forceLayout() {
+    const o = document.getElementById('ms-overlay');
+    const m = document.getElementById('ms-modal');
+    if (!o) return;
+    const vh = (window.innerHeight || document.documentElement.clientHeight || 800);
+    const vw = (window.innerWidth || document.documentElement.clientWidth || 400);
+    o.style.cssText += ';position:fixed;top:0;left:0;right:0;bottom:0;width:100%;height:'
+        + vh + 'px;display:flex;align-items:center;justify-content:center;z-index:100000;';
+    if (m) {
+        m.style.cssText += ';width:' + Math.min(980, Math.round(vw * 0.96)) + 'px;height:'
+            + Math.min(940, Math.round(vh * 0.88)) + 'px;max-height:' + vh + 'px;'
+            + 'display:flex;flex-direction:column;overflow:hidden;';
+    }
+}
+
+function openStudio() {
+    ensureModal();
+    document.getElementById('ms-overlay').style.display = 'flex';
+    forceLayout();
+    showView('library');
+}
 function closeStudio() { save(); const o = document.getElementById('ms-overlay'); if (o) o.style.display = 'none'; }
 
 function showView(name) {
     ensureModal();
     const renderers = { library: renderLibrary, song: renderSong, cover: renderCover, settings: renderSettings };
     $('.ms-view').hide();
-    if (renderers[name]) renderers[name]();
+    try {
+        if (renderers[name]) renderers[name]();
+    } catch (err) {
+        console.error('[music_studio] 渲染失败', err);
+        $(`#ms-view-${name}`).html(
+            `<div class="ms-err"><b>界面渲染出错</b><br/>${escapeHtml(String(err && err.message || err))}<br/><br/>`
+            + `<span class="ms-sub">把这段截图发给作者即可定位问题。</span></div>`);
+    }
     $(`#ms-view-${name}`).show();
-    document.getElementById('ms-body').scrollTop = 0;
+    const body = document.getElementById('ms-body');
+    if (body) body.scrollTop = 0;
 }
 
 function renderLibraryQuiet() { if ($('#ms-view-library').is(':visible')) renderLibrary(); }
@@ -1106,5 +1157,13 @@ function addWandButton() {
 jQuery(async () => {
     getSettings();
     addWandButton();
+    let rt;
+    const onResize = () => {
+        if (!document.getElementById('ms-overlay')) return;
+        clearTimeout(rt);
+        rt = setTimeout(forceLayout, 120);
+    };
+    window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', onResize);
     console.log('[music_studio] loaded');
 });

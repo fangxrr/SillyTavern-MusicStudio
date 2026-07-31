@@ -447,6 +447,7 @@ function forceLayout() {
     const o = document.getElementById('ms-overlay');
     const m = document.getElementById('ms-modal');
     if (!o) return;
+    if (o.hasAttribute('hidden') || o.style.display === 'none') return;  // 关闭状态绝不重新布局/显示
 
     const vw = window.innerWidth || document.documentElement.clientWidth || 360;
     const vh = window.innerHeight || document.documentElement.clientHeight || 640;

@@ -398,3 +398,31 @@ select.ms-input { appearance: none; cursor: pointer; }
     background: rgba(207,159,172,.12); border: 1px solid rgba(207,159,172,.4);
     color: #fff; font-size: 14px; line-height: 1.7; word-break: break-word;
 }
+
+/* ============================================================= */
+/* 全局圆角：所有元素统一圆角（!important 盖过主题）             */
+/* ============================================================= */
+#ms-modal { border-radius: 22px !important; }
+#ms-overlay .ms-set-section,
+#ms-overlay .ms-card,
+#ms-overlay .ms-cover,
+#ms-overlay .ms-song-cover,
+#ms-overlay .ms-cover-preview,
+#ms-overlay .ms-cc-card,
+#ms-overlay .ms-cc-raw,
+#ms-overlay .ms-inj-item,
+#ms-overlay .ms-final-prompt,
+#ms-overlay .ms-err { border-radius: 18px !important; overflow: hidden; }
+#ms-overlay .ms-btn,
+#ms-overlay .ms-input,
+#ms-overlay .ms-textarea,
+#ms-overlay select.ms-input,
+#ms-overlay .ms-mini,
+#ms-overlay .ms-back { border-radius: 14px !important; }
+#ms-overlay .ms-icon-btn { border-radius: 50% !important; }
+#ms-overlay .ms-badge,
+#ms-overlay .ms-chip { border-radius: 999px !important; }
+/* 封面里的图片/渐变也跟着圆角裁切 */
+#ms-overlay .ms-cover img,
+#ms-overlay .ms-cover .pv-art,
+#ms-overlay .ms-cover-preview img { border-radius: 18px !important; }

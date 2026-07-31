@@ -507,13 +507,25 @@ function forceLayout() {
 
 function openStudio() {
     ensureModal();
-    document.getElementById('ms-overlay').style.display = 'flex';
+    const o = document.getElementById('ms-overlay');
+    o.removeAttribute('hidden');
+    o.style.cssText = '';            // 清掉关闭时写的 display:none !important
+    o.style.pointerEvents = 'auto';
+    o.style.display = 'flex';
     forceLayout();
     showView('library');
     forceLayout();
     setTimeout(forceLayout, 60);   // 有些主题的样式是延迟生效的，再校正一次
 }
-function closeStudio() { save(); const o = document.getElementById('ms-overlay'); if (o) o.style.display = 'none'; }
+function closeStudio() {
+    save();
+    const o = document.getElementById('ms-overlay');
+    if (!o) return;
+    // forceLayout 写过一堆内联样式，这里整体清掉并强制隐藏，否则内联 display:flex 会顶掉 display:none，
+    // 造成覆盖层看不见却仍拦截点击（表现为“关掉后点屏幕又弹出”）。
+    o.style.cssText = 'display: none !important; pointer-events: none;';
+    o.setAttribute('hidden', '');
+}
 
 function showView(name) {
     ensureModal();
@@ -1185,13 +1197,14 @@ function addWandButton() {
         const menu = document.getElementById('extensionsMenu');
         if (menu) {
             clearInterval(timer);
-            if (document.getElementById('ms_wand_button')) return;
+            const old = document.getElementById('ms_wand_button');
+            if (old) old.remove();   // 防止脚本重复加载时残留旧按钮/旧监听器
             const btn = document.createElement('div');
             btn.id = 'ms_wand_button';
             btn.className = 'list-group-item flex-container flexGap5 interactable';
             btn.tabIndex = 0;
             btn.innerHTML = `<div class="fa-solid fa-compact-disc extensionsMenuExtensionButton"></div><span>音乐工作室</span>`;
-            btn.addEventListener('click', () => { openStudio(); });
+            btn.addEventListener('click', (e) => { e.stopPropagation(); openStudio(); });
             menu.appendChild(btn);
         } else if (tries > 40) {
             clearInterval(timer);
